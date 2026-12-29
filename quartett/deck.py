@@ -15,6 +15,23 @@ QUARTET_SIZE = len(LETTERS)
 FILE_PATTERN = re.compile(
     r"(\d{2})([A-D]) (.+?)(?:(?<=\.\d{4})_([^_]+))?\.png", re.IGNORECASE
 )
+# the specs of each class, the class itself is also the name of its core spec
+SPECS = {
+    "Guardian": "Dragonhunter Firebrand Willbender Luminary",
+    "Warrior": "Berserker Spellbreaker Bladesworn Paragon",
+    "Engineer": "Scrapper Holosmith Mechanist Amalgam",
+    "Ranger": "Druid Soulbeast Untamed Galeshot",
+    "Thief": "Daredevil Deadeye Specter Antiquary",
+    "Elementalist": "Tempest Weaver Catalyst Evoker",
+    "Mesmer": "Chronomancer Mirage Virtuoso Troubadour",
+    "Necromancer": "Reaper Scourge Harbinger Ritualist",
+    "Revenant": "Herald Renegade Vindicator Conduit",
+}
+CLASS_OF = {
+    spec: name
+    for name, specs in SPECS.items()
+    for spec in [name, *specs.split()]
+}
 
 
 @dataclass(frozen=True, order=True)
@@ -54,6 +71,7 @@ def _load_traits(folder: Path) -> dict[str, tuple[tuple[str, str], ...]]:
                 if path.parent != folder and parent != folder.name:
                     continue
                 traits = {
+                    "class": CLASS_OF.get(entry.get("spec")),
                     "spec": entry.get("spec"),
                     "overall rank": entry.get("rank"),
                 }

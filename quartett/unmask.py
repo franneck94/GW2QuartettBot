@@ -15,6 +15,9 @@ BOARD_SIZE = (
 )
 
 
+SOLO = 0  # the opponent if somebody plays alone, no Discord user has this ID
+
+
 class Unmask:
     def __init__(
         self,
@@ -31,6 +34,10 @@ class Unmask:
         self.current = rng.choice(players)
         self.question: str | None = None  # the one that waits for its answer
         self.winner: int | None = None
+        self.is_solo = SOLO in players
+        self.tries = 0  # questions to the cards and guesses
+        if self.is_solo:
+            self.current = next(p for p in players if p != SOLO)
 
     def opponent(self, player: int) -> int:
         return self.players[1 - self.players.index(player)]
@@ -49,7 +56,7 @@ class Unmask:
         self.ruled_out[player].update(
             c for c in self.cards if (c.trait(trait) == value) != is_yes
         )
-        self.current = self.opponent(player)
+        self._end_try(player)
         return is_yes
 
     def answer(self, player: int) -> str:
@@ -64,12 +71,19 @@ class Unmask:
 
     def guess(self, player: int, card: Card) -> bool:
         self._check_turn(player)
+        self.tries += 1
         if card == self.secrets[self.opponent(player)]:
             self.winner = player
             return True
         self.ruled_out[player].add(card)
-        self.current = self.opponent(player)
+        if not self.is_solo:
+            self.current = self.opponent(player)
         return False
+
+    def _end_try(self, player: int) -> None:
+        self.tries += 1
+        if not self.is_solo:
+            self.current = self.opponent(player)
 
     def _check_turn(self, player: int) -> None:
         if self.winner is not None:

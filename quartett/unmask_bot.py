@@ -22,6 +22,7 @@ from quartett.ui import open_thread
 from quartett.ui import picture_file
 from quartett.ui import report_error
 from quartett.ui import tell
+from quartett.unmask import SOLO
 from quartett.unmask import Unmask
 
 
@@ -30,6 +31,7 @@ log = logging.getLogger(__name__)
 # what the bot can answer by itself
 TRAITS = (
     "boss",
+    "class",
     "spec",
     "overall rank",
     "Damage rank",
@@ -97,11 +99,16 @@ class UnmaskGames:
                 f"\n{session.name(player)} had "
                 f"**{discord.utils.escape_markdown(label(card))}**."
                 for player, card in game.secrets.items()
+                if not (game.is_solo and player != SOLO)
             )
             event += f"\n\n🏆 {session.name(game.winner)} wins!{secrets}"
+            if game.is_solo:
+                event += f"\nTries: {game.tries}"
         else:
             waiting = game.current
-            if game.question is None:
+            if game.is_solo:
+                event += f"\n\nTries so far: {game.tries}"
+            elif game.question is None:
                 event += f"\n\nIt's the turn of {session.name(waiting)}."
             else:
                 waiting = game.opponent(waiting)
@@ -200,7 +207,9 @@ async def show_board(
     )
     secret = discord.utils.escape_markdown(label(game.secrets[player]))
     text = f"Your secret card is **{secret}**, it is shown at the top right."
-    if game.current != player:
+    if game.is_solo:
+        text = f"Find the secret card of the bot. Tries so far: {game.tries}"
+    elif game.current != player:
         text += f"\nIt's the turn of {session.name(game.current)}."
     elif game.question is not None:
         text += "\nWait for the answer to your question."
@@ -210,6 +219,14 @@ async def show_board(
     down = len(game.ruled_out[other])
     embed = discord.Embed(title="Your board", description=text, color=COLOR)
     embed.set_image(url="attachment://board.jpg")
+    if game.is_solo:  # no own card, and nobody else turns cards down
+        await interaction.edit_original_response(
+            content=None,
+            embeds=[embed],
+            attachments=[picture_file(content, "board.jpg")],
+            view=BoardView(games, session, player),
+        )
+        return
     embed.set_thumbnail(url="attachment://card.jpg")
     card = await asyncio.to_thread(pictures.draw_card, game.secrets[player])
     backs = await asyncio.to_thread(pictures.draw_backs, len(game.cards), down)
@@ -263,6 +280,8 @@ class BoardView(SafeView):
             self.remove_item(self.ask_card)
             self.remove_item(self.guess)
             return
+        if game.is_solo:  # typed questions have nobody to answer them
+            self.remove_item(self.ask)
 
         self.guess_select: discord.ui.Select[BoardView] = discord.ui.Select(
             placeholder="Card to guess",
@@ -471,14 +490,17 @@ class UnmaskCommands(app_commands.Group):
         )
         self.games = games
 
-    @app_commands.command(description="Starts a game against somebody")
+    @app_commands.command(description="Starts a game, alone or with somebody")
+    @app_commands.describe(opponent="Leave it empty to play alone")
     async def start(
-        self, interaction: discord.Interaction, opponent: discord.Member
+        self,
+        interaction: discord.Interaction,
+        opponent: discord.Member | None = None,
     ) -> None:
         channel = interaction.channel
         if channel is None or channel.id in self.games.sessions:
             raise RuleError("There is already a game in this channel.")
-        if opponent.bot or opponent.id == interaction.user.id:
+        if opponent and (opponent.bot or opponent.id == interaction.user.id):
             raise RuleError("Choose somebody else to play against.")
         check_permissions(interaction)
         decks = find_decks(self.games.cards_path)
@@ -488,30 +510,33 @@ class UnmaskCommands(app_commands.Group):
                 "GW2 HelperBox, and check `CARDS_DIR` of the bot."
             )
         cards = [c for quartet in decks[0].quartets.values() for c in quartet]
-        channel = await open_thread(
-            interaction,
-            f"Unmask: {interaction.user.display_name} vs "
-            f"{opponent.display_name}",
-        )
+        title = f"Unmask: {interaction.user.display_name}"
+        if opponent:
+            title += f" vs {opponent.display_name}"
+        channel = await open_thread(interaction, title)
+        other = opponent.id if opponent else SOLO
         session = Session(
             channel=channel,
-            game=Unmask((interaction.user.id, opponent.id), cards),
+            game=Unmask((interaction.user.id, other), cards),
             names={
                 interaction.user.id: interaction.user.display_name,
-                opponent.id: opponent.display_name,
+                other: opponent.display_name if opponent else "The bot",
             },
         )
         self.games.sessions[channel.id] = session
         try:
             await interaction.response.send_message(
                 f"A game of Unmask with {len(session.game.cards)} cards starts "
-                f"in {channel.mention} against {opponent.mention}."
+                f"in {channel.mention}"
+                + (f" against {opponent.mention}." if opponent else ".")
             )
             async with session.lock:
                 await self.games.post_table(
                     session,
                     "Both of you have a secret card. Find out the one of the "
-                    "other with yes or no questions.",
+                    "other with yes or no questions."
+                    if opponent
+                    else "Find the secret card with as few tries as you can.",
                 )
         except discord.HTTPException:
             self.games.sessions.pop(channel.id, None)

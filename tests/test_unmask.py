@@ -1,6 +1,8 @@
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -11,6 +13,7 @@ from quartett.deck import find_decks
 from quartett.deck import load_deck
 from quartett.game import RuleError
 from quartett.unmask import BOARD_SIZE
+from quartett.unmask import SOLO
 from quartett.unmask import Unmask
 from quartett.unmask_bot import BoardView
 from quartett.unmask_bot import Session
@@ -127,5 +130,33 @@ def test_traits_from_json(tmp_path):
     (tmp_path / "cards.json").write_text(json.dumps({"cards": entries}))
     card = load_deck(deck).quartets[1][0]
     assert card.trait("spec") == "Druid"
+    assert card.trait("class") == "Ranger"
     assert card.trait("Damage rank") == "SS"
     assert card.trait("overall rank") == ""
+
+
+def test_play_alone(cards_path):
+    async def run():
+        bot = QuartettBot(cards_path)
+        channel = FakeChannel()
+        channel.mention = "<#5>"
+        channel.send = AsyncMock(return_value=SimpleNamespace(id=1))
+        group = bot.tree.get_command("unmask")
+        await group.start.callback(group, click(channel, 1), None)
+        session = bot.unmask.sessions[channel.id]
+        game = session.game
+
+        interaction = click(channel, 1)
+        await show_board(bot.unmask, interaction, session)
+        view = interaction.edit_original_response.await_args.kwargs["view"]
+        assert view.ask not in view.children
+
+        wrong = next(c for c in game.cards if c != game.secrets[SOLO])
+        assert not game.guess(1, wrong)
+        assert game.current == 1
+        assert game.guess(1, game.secrets[SOLO])
+        assert game.tries == 2
+        await bot.unmask.post_table(session, "done")
+        assert not bot.unmask.sessions
+
+    asyncio.run(run())
