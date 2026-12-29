@@ -8,7 +8,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: PROD
+    environment: prod
 
     steps:
       - name: Deploy via SSH
