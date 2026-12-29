@@ -92,6 +92,13 @@ class UnmaskGames:
         """The state of the game as a new message, the buttons move there."""
         game = session.game
         options: dict[str, object] = {}
+        left = "".join(
+            f"\n{session.name(p)}: {len(game.cards) - len(game.ruled_out[p])} "
+            "cards left"
+            for p in game.players
+            if p != SOLO
+        )
+        event += f"\n{left}"
         if game.winner is not None:
             session.is_closed = True
             self.sessions.pop(session.channel.id, None)  # type: ignore[attr-defined]
@@ -119,6 +126,12 @@ class UnmaskGames:
                 users=[discord.Object(waiting)]
             )
         embed = discord.Embed(title="Unmask", description=event, color=COLOR)
+        if session.message_id is None:  # the start, also for spectators
+            board = await asyncio.to_thread(
+                pictures.draw_board, game.cards, frozenset()
+            )
+            embed.set_image(url="attachment://board.jpg")
+            options["files"] = [picture_file(board, "board.jpg")]
         message = await session.channel.send(embed=embed, **options)  # type: ignore[call-overload]
         await self.remove_buttons(session)
         if game.winner is None:

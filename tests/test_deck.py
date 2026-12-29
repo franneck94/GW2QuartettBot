@@ -7,7 +7,7 @@ def test_incomplete_quartets_are_left_out(cards_path):
     assert len(deck.quartets) == 24
     assert 2 not in deck.quartets
     card = deck.quartets[7][1]
-    assert (card.code, card.name) == ("7B", "Some_Player 1.1234")
+    assert (card.code, card.name) == ("7B", "Some_Player 7-1.1234")
 
 
 def test_folder_of_one_deck(cards_path):

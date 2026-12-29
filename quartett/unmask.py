@@ -26,7 +26,8 @@ class Unmask:
         rng: random.Random | None = None,
     ) -> None:
         rng = rng or random.SystemRandom()
-        pool = list(cards)
+        # one card per player, not one for DPS and one for Boon DPS
+        pool = list({c.name: c for c in cards}.values())
         self.cards = tuple(sorted(rng.sample(pool, min(BOARD_SIZE, len(pool)))))
         self.players = players
         self.secrets = {player: rng.choice(self.cards) for player in players}

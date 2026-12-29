@@ -89,6 +89,14 @@ def test_views(cards_path):
     asyncio.run(run())
 
 
+def test_no_card_twice():
+    cards = [
+        Card(n, "A", "a", Path(), boss)
+        for n, boss in [(1, "Cairn"), (2, "Ura")]
+    ]
+    assert len(Unmask((1, 2), cards).cards) == 1
+
+
 def test_board_picture(cards_path):
     cards = cards_of(cards_path)[:BOARD_SIZE]
     assert pictures.draw_board(cards, cards[:3]).startswith(b"\xff\xd8")
@@ -98,7 +106,7 @@ def test_board_picture(cards_path):
 @pytest.mark.parametrize("is_yes", [True, False])
 def test_boss_question_turns_down_cards(is_yes):
     cards = [
-        Card(1, letter, "a", Path(), boss)
+        Card(1, letter, letter, Path(), boss)
         for letter, boss in zip("ABCD", ["Cairn", "Cairn", "Ura", ""])
     ]
     game = Unmask((1, 2), cards)
@@ -145,6 +153,9 @@ def test_play_alone(cards_path):
         await group.start.callback(group, click(channel, 1), None)
         session = bot.unmask.sessions[channel.id]
         game = session.game
+        start = channel.send.await_args.kwargs
+        assert start["files"][0].filename == "board.jpg"
+        assert f"{len(game.cards)} cards left" in start["embed"].description
 
         interaction = click(channel, 1)
         await show_board(bot.unmask, interaction, session)
@@ -157,6 +168,9 @@ def test_play_alone(cards_path):
         assert game.guess(1, game.secrets[SOLO])
         assert game.tries == 2
         await bot.unmask.post_table(session, "done")
+        end = channel.send.await_args.kwargs
+        assert "files" not in end
+        assert f"{len(game.cards) - 1} cards left" in end["embed"].description
         assert not bot.unmask.sessions
 
     asyncio.run(run())

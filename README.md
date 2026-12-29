@@ -49,6 +49,7 @@ A second game with the same cards, for two players. Each gets a secret card out 
 - **Ask about the card** asks for its boss, class, spec, overall rank or one of the category ranks, like Damage. All but the boss need the `cards.json` of the export. The bot answers it right away and turns down all cards that it excludes.
 - Instead of asking, you can guess. A right guess wins, a wrong one ends your turn.
 - Alone, the bot has the secret card. Use **Ask about the card** and **Guess**, with as few tries as you can.
+- Spectators see the board in the first message, and how many cards each player has left after every turn.
 - Each channel or thread can have one game of Unmask.
 
 ## Development

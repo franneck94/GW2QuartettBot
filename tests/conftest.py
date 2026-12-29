@@ -17,6 +17,7 @@ def cards_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
             color = (quartet * 10, 60 * index, 120, 255)
             picture = Image.new("RGBA", (120, 180), color)
             picture.save(
-                folder / f"{quartet:02}{letter} Some_Player {index}.1234.png"
+                folder
+                / f"{quartet:02}{letter} Some_Player {quartet}-{index}.1234.png"
             )
     return root
