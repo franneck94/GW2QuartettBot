@@ -69,6 +69,9 @@ def test_views(cards_path):
         assert game.current == other
 
         view = BoardView(bot.unmask, session, other)
+        assert view.guess_select not in view.children
+        await view.guess.callback(click(channel, other))
+        assert view.guess_select in view.children
         view.guess_select._values = [game.secrets[player].code]
         await view.guess_select.callback(click(channel, other))
         await view.guess.callback(click(channel, other))
@@ -82,3 +85,4 @@ def test_views(cards_path):
 def test_board_picture(cards_path):
     cards = cards_of(cards_path)[:BOARD_SIZE]
     assert pictures.draw_board(cards, cards[:3]).startswith(b"\xff\xd8")
+    assert pictures.draw_backs(len(cards), 3).startswith(b"\xff\xd8")

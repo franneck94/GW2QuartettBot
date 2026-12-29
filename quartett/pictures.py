@@ -27,6 +27,8 @@ TEXT_COLOR = (150, 153, 160)
 MAX_ROWS_OF_ONE_COLUMN = 3
 MAX_ROWS_OF_TWO_COLUMNS = 6
 BOARD_COLUMNS = 6
+BACK_SIZE = (100, 150)
+BACK_COLOR = (116, 36, 40)
 
 
 def _count_columns(quartets: int) -> int:
@@ -133,6 +135,33 @@ def draw_board(cards: Sequence[Card], ruled_out: Collection[Card]) -> bytes:
             _draw_placeholder(sheet, card, x, y, color)
         else:
             sheet.paste(picture, (x, y), picture)
+    return _to_jpeg(sheet)
+
+
+def draw_backs(total: int, down: int) -> bytes:
+    """A JPEG with the backs of the cards of the other player.
+
+    The turned down ones come last, so their places don't tell which they are.
+    """
+    width, height = BACK_SIZE
+    columns = 2 * BOARD_COLUMNS
+    rows = -(-total // columns)
+    sheet = Image.new(
+        "RGB",
+        (columns * (width + GAP) + GAP, rows * (height + GAP) + GAP),
+        BACKGROUND,
+    )
+    draw = ImageDraw.Draw(sheet)
+    for index in range(total):
+        row, column = divmod(index, columns)
+        x = GAP + column * (width + GAP)
+        y = GAP + row * (height + GAP)
+        if index < total - down:
+            box = (x, y, x + width - 1, y + height - 1)
+            draw.rounded_rectangle(box, 8, BACK_COLOR, TEXT_COLOR, 3)
+        else:  # lies flat
+            box = (x, y + height - 30, x + width - 1, y + height - 1)
+            draw.rounded_rectangle(box, 8, MISSING_COLOR)
     return _to_jpeg(sheet)
 
 

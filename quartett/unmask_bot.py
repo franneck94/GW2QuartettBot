@@ -186,16 +186,26 @@ async def show_board(
         text += "\nWait for the answer to your question."
     else:
         text += "\n**It's your turn.** Ask a question, or guess."
+    other = game.opponent(player)
+    down = len(game.ruled_out[other])
     embed = discord.Embed(title="Your board", description=text, color=COLOR)
     embed.set_image(url="attachment://board.jpg")
     embed.set_thumbnail(url="attachment://card.jpg")
     card = await asyncio.to_thread(pictures.draw_card, game.secrets[player])
+    backs = await asyncio.to_thread(pictures.draw_backs, len(game.cards), down)
+    other_embed = discord.Embed(
+        description=f"{session.name(other)} has turned down "
+        f"{down} of {len(game.cards)} cards.",
+        color=COLOR,
+    )
+    other_embed.set_image(url="attachment://backs.jpg")
     await interaction.edit_original_response(
         content=None,
-        embed=embed,
+        embeds=[embed, other_embed],
         attachments=[
             picture_file(content, "board.jpg"),
             picture_file(card, "card.jpg"),
+            picture_file(backs, "backs.jpg"),
         ],
         view=BoardView(games, session, player),
     )
@@ -247,7 +257,6 @@ class BoardView(SafeView):
             row=1,
         )
         self.guess_select.callback = self._choose_guess  # type: ignore[method-assign]
-        self.add_item(self.guess_select)
 
     def _cards(self, codes: list[str]) -> list[Card]:
         return [c for c in self.session.game.cards if c.code in codes]
@@ -280,13 +289,15 @@ class BoardView(SafeView):
         label="Guess",
         style=discord.ButtonStyle.success,
         row=2,
-        disabled=True,
     )
     async def guess(
         self, interaction: discord.Interaction, _: discord.ui.Button[BoardView]
     ) -> None:
-        if self.card is None:
-            raise RuleError("Choose a card first.")
+        if self.card is None:  # first click: only now offer the cards
+            self.add_item(self.guess_select)
+            self.guess.disabled = True
+            await interaction.response.edit_message(view=self)
+            return
         await interaction.response.defer()
         async with self.session.lock:
             if not self.session.is_closed:
