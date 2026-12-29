@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import field
+import json
 from pathlib import Path
 import re
 
@@ -22,6 +24,12 @@ class Card:
     name: str
     path: Path
     boss: str = ""
+    # what else can be asked about, from cards.json
+    traits: tuple[tuple[str, str], ...] = field(default=(), compare=False)
+
+    def trait(self, name: str) -> str:
+        """Empty if it is unknown."""
+        return self.boss if name == "boss" else dict(self.traits).get(name, "")
 
     @property
     def code(self) -> str:
@@ -35,7 +43,31 @@ class Deck:
     quartets: dict[int, tuple[Card, ...]]
 
 
+def _load_traits(folder: Path) -> dict[str, tuple[tuple[str, str], ...]]:
+    """By file name. The cards.json is in the deck folder or next to it."""
+    for path in (folder / "cards.json", folder.parent / "cards.json"):
+        try:
+            entries = json.loads(path.read_text("utf-8"))["cards"]
+            found = {}
+            for entry in entries:
+                parent, _, name = entry["file"].rpartition("/")
+                if path.parent != folder and parent != folder.name:
+                    continue
+                traits = {
+                    "spec": entry.get("spec"),
+                    "overall rank": entry.get("rank"),
+                }
+                for category, rank in entry.get("category_ranks", {}).items():
+                    traits[f"{category} rank"] = rank
+                found[name] = tuple((k, v) for k, v in traits.items() if v)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        return found
+    return {}
+
+
 def load_deck(folder: Path) -> Deck:
+    traits = _load_traits(folder)
     found: dict[int, dict[str, Card]] = {}
     for path in sorted(folder.iterdir()):
         match = FILE_PATTERN.fullmatch(path.name)
@@ -43,7 +75,12 @@ def load_deck(folder: Path) -> Deck:
             continue
         quartet, letter = int(match[1]), match[2].upper()
         found.setdefault(quartet, {})[letter] = Card(
-            quartet, letter, match[3], path, match[4] or ""
+            quartet,
+            letter,
+            match[3],
+            path,
+            match[4] or "",
+            traits.get(path.name, ()),
         )
     return Deck(
         folder.name,

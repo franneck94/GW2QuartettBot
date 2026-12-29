@@ -30,7 +30,6 @@ class Unmask:
         self.ruled_out: dict[int, set[Card]] = {p: set() for p in players}
         self.current = rng.choice(players)
         self.question: str | None = None  # the one that waits for its answer
-        self.boss: str | None = None  # set if that question asks for a boss
         self.winner: int | None = None
 
     def opponent(self, player: int) -> int:
@@ -39,21 +38,27 @@ class Unmask:
     def rule_out(self, player: int, cards: Sequence[Card]) -> None:
         self.ruled_out[player] = set(cards)
 
-    def ask(self, player: int, question: str, boss: str | None = None) -> None:
+    def ask(self, player: int, question: str) -> None:
         self._check_turn(player)
-        self.question, self.boss = question, boss
+        self.question = question
 
-    def answer(self, player: int, is_yes: bool) -> str:
+    def ask_trait(self, player: int, trait: str, value: str) -> bool:
+        """Answered by the cards: turns down the wrong ones, ends the turn."""
+        self._check_turn(player)
+        is_yes = self.secrets[self.opponent(player)].trait(trait) == value
+        self.ruled_out[player].update(
+            c for c in self.cards if (c.trait(trait) == value) != is_yes
+        )
+        self.current = self.opponent(player)
+        return is_yes
+
+    def answer(self, player: int) -> str:
         """Ends the turn and returns the question that was answered."""
         if self.question is None or self.winner is not None:
             raise RuleError("There is no question to answer.")
         if player != self.opponent(self.current):
             raise RuleError("Only the other player can answer this.")
         question, self.question = self.question, None
-        if self.boss is not None:  # turns down what the answer excludes
-            self.ruled_out[self.current].update(
-                c for c in self.cards if (c.boss == self.boss) != is_yes
-            )
         self.current = player
         return question
 

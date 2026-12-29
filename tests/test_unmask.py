@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -34,8 +35,8 @@ def test_rules(cards_path):
     with pytest.raises(RuleError):
         game.guess(first, game.cards[0])
     with pytest.raises(RuleError):
-        game.answer(first, True)
-    assert game.answer(second, True) == "Guardian?"
+        game.answer(first)
+    assert game.answer(second) == "Guardian?"
     wrong = next(c for c in game.cards if c != game.secrets[first])
     assert not game.guess(second, wrong)
     assert wrong in game.ruled_out[second]
@@ -92,17 +93,18 @@ def test_board_picture(cards_path):
 
 
 @pytest.mark.parametrize("is_yes", [True, False])
-def test_boss_answer_turns_down_cards(is_yes):
+def test_boss_question_turns_down_cards(is_yes):
     cards = [
         Card(1, letter, "a", Path(), boss)
         for letter, boss in zip("ABCD", ["Cairn", "Cairn", "Ura", ""])
     ]
     game = Unmask((1, 2), cards)
     first = game.current
-    game.ask(first, "Cairn?", "Cairn")
-    game.answer(game.opponent(first), is_yes)
+    game.secrets[game.opponent(first)] = game.cards[0 if is_yes else 2]
+    assert game.ask_trait(first, "boss", "Cairn") == is_yes
     turned = {c.letter for c in game.ruled_out[first]}
     assert turned == ({"C", "D"} if is_yes else {"A", "B"})
+    assert game.current == game.opponent(first)
 
 
 def test_boss_from_file_name(tmp_path):
@@ -111,3 +113,19 @@ def test_boss_from_file_name(tmp_path):
     cards = load_deck(tmp_path).quartets[1]
     assert [c.name for c in cards] == ["Name.1234"] * 4
     assert [c.boss for c in cards] == ["Soulless Horror", "Ura", "", "Cairn"]
+
+
+def test_traits_from_json(tmp_path):
+    deck = tmp_path / "Top"
+    deck.mkdir()
+    entries = []
+    for letter in "ABCD":
+        name = f"01{letter} Name.1234_Cairn.png"
+        (deck / name).touch()
+        entry = {"file": f"Top/{name}", "spec": "Druid", "rank": ""}
+        entries.append({**entry, "category_ranks": {"Damage": "SS"}})
+    (tmp_path / "cards.json").write_text(json.dumps({"cards": entries}))
+    card = load_deck(deck).quartets[1][0]
+    assert card.trait("spec") == "Druid"
+    assert card.trait("Damage rank") == "SS"
+    assert card.trait("overall rank") == ""
