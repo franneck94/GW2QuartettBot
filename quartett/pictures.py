@@ -26,6 +26,7 @@ TEXT_COLOR = (150, 153, 160)
 # Few columns, as Discord shows wide pictures very small.
 MAX_ROWS_OF_ONE_COLUMN = 3
 MAX_ROWS_OF_TWO_COLUMNS = 6
+BOARD_COLUMNS = 6
 
 
 def _count_columns(quartets: int) -> int:
@@ -106,6 +107,32 @@ def draw_quartets(
                 _draw_placeholder(sheet, card, x, y, color)
             else:
                 sheet.paste(picture, (x, y), picture)
+    return _to_jpeg(sheet)
+
+
+def draw_board(cards: Sequence[Card], ruled_out: Collection[Card]) -> bytes:
+    """A JPEG with six cards per row, ruled out ones show only their name."""
+    width, height = CARD_SIZE
+    rows = -(-len(cards) // BOARD_COLUMNS)
+    sheet = Image.new(
+        "RGB",
+        (
+            BOARD_COLUMNS * (width + GAP) + GAP,
+            rows * (height + GAP) + GAP,
+        ),
+        BACKGROUND,
+    )
+    for index, card in enumerate(cards):
+        row, column = divmod(index, BOARD_COLUMNS)
+        x = GAP + column * (width + GAP)
+        y = GAP + row * (height + GAP)
+        is_open = card not in ruled_out
+        picture = _load(card.path) if is_open else None
+        if picture is None:
+            color = UNREADABLE_COLOR if is_open else MISSING_COLOR
+            _draw_placeholder(sheet, card, x, y, color)
+        else:
+            sheet.paste(picture, (x, y), picture)
     return _to_jpeg(sheet)
 
 

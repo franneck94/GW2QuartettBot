@@ -34,6 +34,21 @@ Only the host, or somebody who can manage messages, can use `kick` and `stop`. E
 - The cards of a player who leaves go to the pile. Their quartets are out of the game.
 - Without any cards left, you draw one if there is a pile. Otherwise, you are skipped.
 
+## Unmask
+
+A second game with the same cards, for two players. Each gets a secret card out of a board of 24, and tries to find out the one of the other.
+
+| Command | |
+|---|---|
+| `/unmask start` | Starts a game against somebody in this channel |
+| `/unmask table` | Shows the game again at the bottom of the channel |
+| `/unmask stop` | Ends the game, for the two players or somebody who can manage messages |
+
+- **My board** shows your cards and your secret card, only you can see them. Rule out cards there at any time.
+- On your turn, ask a yes or no question, for example about the profession or a rank on the card. The other player answers with **Yes** or **No**, then it's their turn.
+- Instead of asking, you can guess. A right guess wins, a wrong one ends your turn.
+- Each channel or thread can have one game of Unmask.
+
 ## Development
 
 ```

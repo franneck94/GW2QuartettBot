@@ -207,7 +207,7 @@ def test_leave_kick_and_stop(cards_path):
 def test_commands_can_be_sent_to_discord(cards_path):
     async def run():
         bot = QuartettBot(cards_path)
-        (command,) = bot.tree.get_commands()
+        command = bot.tree.get_command("quartett")
         names = {o["name"] for o in command.to_dict(bot.tree)["options"]}
         assert names == {"start", "table", "leave", "kick", "stop"}
         choices = await command.complete_deck(click(FakeChannel(), 1), "raid")

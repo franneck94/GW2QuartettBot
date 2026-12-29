@@ -6,7 +6,6 @@ import asyncio
 from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
-from io import BytesIO
 import logging
 from pathlib import Path
 import random
@@ -24,24 +23,25 @@ from quartett.game import Completed
 from quartett.game import Game
 from quartett.game import Move
 from quartett.game import RuleError
+from quartett.ui import COLOR
+from quartett.ui import PERMISSIONS
+from quartett.ui import SafeView
+from quartett.ui import check_permissions
+from quartett.ui import picture_file
+from quartett.ui import report_error
+from quartett.ui import tell
+from quartett.unmask_bot import TableView as UnmaskTableView
+from quartett.unmask_bot import UnmaskCommands
+from quartett.unmask_bot import UnmaskGames
 
 
 log = logging.getLogger(__name__)
 
-COLOR = discord.Color.gold()
 MIN_QUARTETS = 5
 MAX_QUARTETS = 25  # also the most options that a list in Discord can have
 DEFAULT_QUARTETS = 10
 MAX_CHOICE_LENGTH = 100
 HAND_TIMEOUT = 3600.0
-PERMISSIONS = discord.Permissions(
-    view_channel=True,
-    send_messages=True,
-    send_messages_in_threads=True,
-    embed_links=True,
-    attach_files=True,
-    read_message_history=True,
-)
 
 
 @dataclass
@@ -65,10 +65,6 @@ class Session:
 
 def describe(card: Card) -> str:
     return f"**{card.code}** ({discord.utils.escape_markdown(card.name)})"
-
-
-def picture_file(content: bytes, name: str) -> discord.File:
-    return discord.File(BytesIO(content), name)
 
 
 def lobby_embed(session: Session) -> discord.Embed:
@@ -138,41 +134,6 @@ def describe_result(session: Session, game: Game) -> str:
         return "\n\nThe game is over, nobody has a quartet."
     verb = "win" if len(game.winners) > 1 else "wins"
     return f"\n\n🏆 The game is over, {winners} {verb}!"
-
-
-class SafeView(discord.ui.View):
-    async def on_error(
-        self,
-        interaction: discord.Interaction,
-        error: Exception,
-        item: discord.ui.Item[Any],
-    ) -> None:
-        del item
-        await report_error(interaction, error)
-
-
-async def tell(interaction: discord.Interaction, text: str) -> None:
-    """A message that only this user can see."""
-    if interaction.response.is_done():
-        await interaction.followup.send(text, ephemeral=True)
-    else:
-        await interaction.response.send_message(text, ephemeral=True)
-
-
-async def report_error(
-    interaction: discord.Interaction, error: Exception
-) -> None:
-    if isinstance(error, app_commands.CommandInvokeError):
-        error = error.original
-    if isinstance(error, RuleError):
-        text = str(error)
-    else:
-        log.error("An interaction failed", exc_info=error)
-        text = "That did not work. `/quartett table` shows the game again."
-    try:
-        await tell(interaction, text)
-    except discord.HTTPException:
-        log.warning("The user could not be told about the error")
 
 
 class LobbyView(SafeView):
@@ -452,11 +413,14 @@ class QuartettBot(discord.Client):
         self.sessions: dict[int, Session] = {}
         self.tree = app_commands.CommandTree(self)
         self.tree.add_command(QuartettCommands(self))
+        self.unmask = UnmaskGames(cards_path)
+        self.tree.add_command(UnmaskCommands(self.unmask))
         self.tree.error(report_error)
 
     async def setup_hook(self) -> None:
         self.add_view(LobbyView(self))
         self.add_view(TableView(self))
+        self.add_view(UnmaskTableView(self.unmask))
         await self.tree.sync()
 
     async def on_ready(self) -> None:
@@ -628,22 +592,7 @@ class QuartettCommands(app_commands.Group):
         channel = interaction.channel
         if channel is None or channel.id in self.bot.sessions:
             raise RuleError("There is already a game in this channel.")
-        unused = (
-            "send_messages"
-            if isinstance(channel, discord.Thread)
-            else "send_messages_in_threads"
-        )
-        missing = [
-            name.replace("_", " ")
-            for name, is_needed in PERMISSIONS
-            if is_needed
-            and not getattr(interaction.app_permissions, name)
-            and name != unused
-        ]
-        if missing:
-            raise RuleError(
-                f"I need these permissions here: {', '.join(missing)}."
-            )
+        check_permissions(interaction)
         decks = [
             found
             for found in find_decks(self.bot.cards_path)
