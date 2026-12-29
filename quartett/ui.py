@@ -19,6 +19,7 @@ PERMISSIONS = discord.Permissions(
     view_channel=True,
     send_messages=True,
     send_messages_in_threads=True,
+    create_public_threads=True,
     embed_links=True,
     attach_files=True,
     read_message_history=True,
@@ -30,20 +31,33 @@ def picture_file(content: bytes, name: str) -> discord.File:
 
 
 def check_permissions(interaction: discord.Interaction) -> None:
-    unused = (
-        "send_messages"
-        if isinstance(interaction.channel, discord.Thread)
-        else "send_messages_in_threads"
-    )
+    threads = {"send_messages_in_threads", "create_public_threads"}
+    channel = interaction.channel
+    if isinstance(channel, discord.TextChannel):
+        unused = set()
+    elif isinstance(channel, discord.Thread):
+        unused = {"send_messages", "create_public_threads"}
+    else:
+        unused = threads
     missing = [
         name.replace("_", " ")
         for name, is_needed in PERMISSIONS
         if is_needed
         and not getattr(interaction.app_permissions, name)
-        and name != unused
+        and name not in unused
     ]
     if missing:
         raise RuleError(f"I need these permissions here: {', '.join(missing)}.")
+
+
+async def open_thread(interaction: discord.Interaction, name: str) -> Any:
+    """A new thread for a game, or the channel itself if it can't have one."""
+    channel = interaction.channel
+    if not isinstance(channel, discord.TextChannel):
+        return channel
+    return await channel.create_thread(
+        name=name[:100], type=discord.ChannelType.public_thread
+    )
 
 
 async def tell(interaction: discord.Interaction, text: str) -> None:

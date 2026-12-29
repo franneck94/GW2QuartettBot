@@ -18,6 +18,7 @@ from quartett.game import RuleError
 from quartett.ui import COLOR
 from quartett.ui import SafeView
 from quartett.ui import check_permissions
+from quartett.ui import open_thread
 from quartett.ui import picture_file
 from quartett.ui import report_error
 from quartett.ui import tell
@@ -438,8 +439,13 @@ class UnmaskCommands(app_commands.Group):
                 "GW2 HelperBox, and check `CARDS_DIR` of the bot."
             )
         cards = [c for quartet in decks[0].quartets.values() for c in quartet]
+        channel = await open_thread(
+            interaction,
+            f"Unmask: {interaction.user.display_name} vs "
+            f"{opponent.display_name}",
+        )
         session = Session(
-            channel=channel,  # type: ignore[arg-type]
+            channel=channel,
             game=Unmask((interaction.user.id, opponent.id), cards),
             names={
                 interaction.user.id: interaction.user.display_name,
@@ -449,7 +455,8 @@ class UnmaskCommands(app_commands.Group):
         self.games.sessions[channel.id] = session
         try:
             await interaction.response.send_message(
-                f"A game of Unmask with {len(session.game.cards)} cards starts."
+                f"A game of Unmask with {len(session.game.cards)} cards starts "
+                f"in {channel.mention} against {opponent.mention}."
             )
             async with session.lock:
                 await self.games.post_table(

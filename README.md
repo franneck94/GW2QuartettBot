@@ -22,7 +22,7 @@ The bot runs as long as the window is open. A running game is lost when you clos
 | `/quartett kick` | Removes a player, for example if they are away |
 | `/quartett stop` | Ends the game |
 
-Only the host, or somebody who can manage messages, can use `kick` and `stop`. Each channel or thread can have one game.
+Only the host, or somebody who can manage messages, can use `kick` and `stop`. `/quartett start` and `/unmask start` open a new thread for the game, use the other commands there. In a thread, the game starts in that thread. Each thread can have one game.
 
 ## Rules
 

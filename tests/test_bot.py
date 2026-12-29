@@ -214,3 +214,19 @@ def test_commands_can_be_sent_to_discord(cards_path):
         assert [choice.name[-13:] for choice in choices] == ["(24 quartets)"]
 
     asyncio.run(run())
+
+
+def test_start_opens_a_thread(cards_path):
+    async def run():
+        bot = QuartettBot(cards_path)
+        thread = FakeChannel()
+        thread.id, thread.mention = 6, "<#6>"
+        thread.send = AsyncMock(return_value=SimpleNamespace(id=1))
+        parent = MagicMock(spec=discord.TextChannel, id=5)
+        parent.create_thread = AsyncMock(return_value=thread)
+        group = bot.tree.get_command("quartett")
+        await group.start.callback(group, click(parent, 1), 5, None)
+        assert list(bot.sessions) == [thread.id]
+        assert "view" in thread.send.await_args.kwargs
+
+    asyncio.run(run())

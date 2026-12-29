@@ -27,6 +27,7 @@ from quartett.ui import COLOR
 from quartett.ui import PERMISSIONS
 from quartett.ui import SafeView
 from quartett.ui import check_permissions
+from quartett.ui import open_thread
 from quartett.ui import picture_file
 from quartett.ui import report_error
 from quartett.ui import tell
@@ -604,6 +605,9 @@ class QuartettCommands(app_commands.Group):
                 "I can't find this deck. Export the cards with **Export Top "
                 "100** in GW2 HelperBox, and check `CARDS_DIR` of the bot."
             )
+        channel = await open_thread(
+            interaction, f"Quartett: {interaction.user.display_name}"
+        )
         session = Session(
             channel=channel,
             host=interaction.user.id,
@@ -613,10 +617,19 @@ class QuartettCommands(app_commands.Group):
         session.names[interaction.user.id] = interaction.user.display_name
         self.bot.sessions[channel.id] = session
         try:
-            await interaction.response.send_message(
-                embed=lobby_embed(session), view=LobbyView(self.bot)
-            )
-            session.message_id = (await interaction.original_response()).id
+            if channel == interaction.channel:
+                await interaction.response.send_message(
+                    embed=lobby_embed(session), view=LobbyView(self.bot)
+                )
+                message = await interaction.original_response()
+            else:
+                await interaction.response.send_message(
+                    f"A game of Quartett opens in {channel.mention}."
+                )
+                message = await channel.send(
+                    embed=lobby_embed(session), view=LobbyView(self.bot)
+                )
+            session.message_id = message.id
         except discord.HTTPException:
             self.bot.end_session(session)
             raise
