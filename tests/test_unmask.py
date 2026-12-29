@@ -1,10 +1,13 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 
 from quartett import pictures
 from quartett.bot import QuartettBot
+from quartett.deck import Card
 from quartett.deck import find_decks
+from quartett.deck import load_deck
 from quartett.game import RuleError
 from quartett.unmask import BOARD_SIZE
 from quartett.unmask import Unmask
@@ -31,8 +34,8 @@ def test_rules(cards_path):
     with pytest.raises(RuleError):
         game.guess(first, game.cards[0])
     with pytest.raises(RuleError):
-        game.answer(first)
-    assert game.answer(second) == "Guardian?"
+        game.answer(first, True)
+    assert game.answer(second, True) == "Guardian?"
     wrong = next(c for c in game.cards if c != game.secrets[first])
     assert not game.guess(second, wrong)
     assert wrong in game.ruled_out[second]
@@ -86,3 +89,25 @@ def test_board_picture(cards_path):
     cards = cards_of(cards_path)[:BOARD_SIZE]
     assert pictures.draw_board(cards, cards[:3]).startswith(b"\xff\xd8")
     assert pictures.draw_backs(len(cards), 3).startswith(b"\xff\xd8")
+
+
+@pytest.mark.parametrize("is_yes", [True, False])
+def test_boss_answer_turns_down_cards(is_yes):
+    cards = [
+        Card(1, letter, "a", Path(), boss)
+        for letter, boss in zip("ABCD", ["Cairn", "Cairn", "Ura", ""])
+    ]
+    game = Unmask((1, 2), cards)
+    first = game.current
+    game.ask(first, "Cairn?", "Cairn")
+    game.answer(game.opponent(first), is_yes)
+    turned = {c.letter for c in game.ruled_out[first]}
+    assert turned == ({"C", "D"} if is_yes else {"A", "B"})
+
+
+def test_boss_from_file_name(tmp_path):
+    for letter, end in zip("ABCD", ["_Soulless Horror", "_Ura", "", "_Cairn"]):
+        (tmp_path / f"01{letter} Name.1234{end}.png").touch()
+    cards = load_deck(tmp_path).quartets[1]
+    assert [c.name for c in cards] == ["Name.1234"] * 4
+    assert [c.boss for c in cards] == ["Soulless Horror", "Ura", "", "Cairn"]

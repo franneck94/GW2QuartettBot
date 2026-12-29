@@ -9,8 +9,10 @@ import re
 
 LETTERS = "ABCD"
 QUARTET_SIZE = len(LETTERS)
-# like "07B Name.1234.png"
-FILE_PATTERN = re.compile(r"(\d{2})([A-D]) (.+)\.png", re.IGNORECASE)
+# like "07B Name.1234_Cairn.png", older exports have no boss
+FILE_PATTERN = re.compile(
+    r"(\d{2})([A-D]) (.+?)(?:(?<=\.\d{4})_([^_]+))?\.png", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True, order=True)
@@ -19,6 +21,7 @@ class Card:
     letter: str
     name: str
     path: Path
+    boss: str = ""
 
     @property
     def code(self) -> str:
@@ -40,7 +43,7 @@ def load_deck(folder: Path) -> Deck:
             continue
         quartet, letter = int(match[1]), match[2].upper()
         found.setdefault(quartet, {})[letter] = Card(
-            quartet, letter, match[3], path
+            quartet, letter, match[3], path, match[4] or ""
         )
     return Deck(
         folder.name,

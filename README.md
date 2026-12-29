@@ -46,6 +46,7 @@ A second game with the same cards, for two players. Each gets a secret card out 
 
 - **My board** shows your cards and your secret card, only you can see them. Rule out cards there at any time.
 - On your turn, ask a yes or no question, for example about the profession or a rank on the card. The other player answers with **Yes** or **No**, then it's their turn.
+- **Ask for a boss** asks whether the secret card has that boss. The answer turns down all cards that it excludes.
 - Instead of asking, you can guess. A right guess wins, a wrong one ends your turn.
 - Each channel or thread can have one game of Unmask.
 

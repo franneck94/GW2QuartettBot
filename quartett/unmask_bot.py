@@ -138,7 +138,7 @@ class TableView(SafeView):
     async def yes(
         self, interaction: discord.Interaction, _: discord.ui.Button[TableView]
     ) -> None:
-        await self._answer(interaction, "✅ Yes")
+        await self._answer(interaction, True)
 
     @discord.ui.button(
         label="No", style=discord.ButtonStyle.danger, custom_id="unmask:no"
@@ -146,13 +146,14 @@ class TableView(SafeView):
     async def no(
         self, interaction: discord.Interaction, _: discord.ui.Button[TableView]
     ) -> None:
-        await self._answer(interaction, "❌ No")
+        await self._answer(interaction, False)
 
     async def _answer(
-        self, interaction: discord.Interaction, answer: str
+        self, interaction: discord.Interaction, is_yes: bool
     ) -> None:
         session = self.games.session_of(interaction)
-        question = session.game.answer(interaction.user.id)
+        question = session.game.answer(interaction.user.id, is_yes)
+        answer = "✅ Yes" if is_yes else "❌ No"
         await interaction.response.defer()
         async with session.lock:
             if not session.is_closed:
@@ -240,6 +241,7 @@ class BoardView(SafeView):
         self.add_item(self.rule_out_select)
         if game.current != player or game.question is not None:
             self.remove_item(self.ask)
+            self.remove_item(self.ask_boss)
             self.remove_item(self.guess)
             return
 
@@ -258,6 +260,19 @@ class BoardView(SafeView):
         )
         self.guess_select.callback = self._choose_guess  # type: ignore[method-assign]
 
+        self.boss: str | None = None
+        bosses = sorted(
+            {c.boss for c in game.cards if c.boss and c not in ruled_out}
+        )
+        self.boss_select: discord.ui.Select[BoardView] = discord.ui.Select(
+            placeholder="Boss to ask for",
+            options=[discord.SelectOption(label=b) for b in bosses],
+            row=1,
+        )
+        self.boss_select.callback = self._choose_boss  # type: ignore[method-assign]
+        if not bosses:
+            self.remove_item(self.ask_boss)
+
     def _cards(self, codes: list[str]) -> list[Card]:
         return [c for c in self.session.game.cards if c.code in codes]
 
@@ -275,6 +290,30 @@ class BoardView(SafeView):
         self.guess.disabled = False
         await interaction.response.edit_message(view=self)
 
+    async def _choose_boss(self, interaction: discord.Interaction) -> None:
+        self.boss = self.boss_select.values[0]
+        for option in self.boss_select.options:
+            option.default = option.value == self.boss
+        self.ask_boss.disabled = False
+        await interaction.response.edit_message(view=self)
+
+    async def _offer(
+        self,
+        interaction: discord.Interaction,
+        select: discord.ui.Select[BoardView],
+        button: discord.ui.Button[BoardView],
+    ) -> None:
+        """Shows one list, its button waits until something is chosen."""
+        self.card = self.boss = None
+        for other in (self.guess_select, self.boss_select):
+            self.remove_item(other)
+            for option in other.options:
+                option.default = False
+        self.guess.disabled = self.ask_boss.disabled = False
+        button.disabled = True
+        self.add_item(select)
+        await interaction.response.edit_message(view=self)
+
     @discord.ui.button(
         label="Ask a question", style=discord.ButtonStyle.primary, row=2
     )
@@ -286,17 +325,43 @@ class BoardView(SafeView):
         )
 
     @discord.ui.button(
+        label="Ask for a boss", style=discord.ButtonStyle.primary, row=2
+    )
+    async def ask_boss(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button[BoardView],
+    ) -> None:
+        if self.boss is None:
+            await self._offer(interaction, self.boss_select, button)
+            return
+        await interaction.response.defer()
+        async with self.session.lock:
+            if not self.session.is_closed:
+                text = f"Is your card's boss {self.boss}?"
+                try:
+                    self.session.game.ask(self.player, text, self.boss)
+                except RuleError as error:  # the board was an old one
+                    await tell(interaction, str(error))
+                else:
+                    who = self.session.name(self.player)
+                    await self.games.post_table(
+                        self.session, f"{who} asks: {text}"
+                    )
+        await show_board(self.games, interaction, self.session)
+
+    @discord.ui.button(
         label="Guess",
         style=discord.ButtonStyle.success,
         row=2,
     )
     async def guess(
-        self, interaction: discord.Interaction, _: discord.ui.Button[BoardView]
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button[BoardView],
     ) -> None:
         if self.card is None:  # first click: only now offer the cards
-            self.add_item(self.guess_select)
-            self.guess.disabled = True
-            await interaction.response.edit_message(view=self)
+            await self._offer(interaction, self.guess_select, button)
             return
         await interaction.response.defer()
         async with self.session.lock:
