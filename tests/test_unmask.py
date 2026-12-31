@@ -71,6 +71,14 @@ def test_views(cards_path):
         view = interaction.edit_original_response.await_args.kwargs["view"]
         view.to_components()
 
+        with pytest.raises(RuleError):
+            await TableView(bot.unmask).spectate.callback(click(channel, other))
+        spectator = click(channel, 3)
+        await TableView(bot.unmask).spectate.callback(spectator)
+        shown = spectator.edit_original_response.await_args.kwargs
+        assert len(shown["embeds"]) == 2
+        assert len(shown["attachments"]) == 4
+
         game.ask(player, "Guardian?")
         await TableView(bot.unmask).yes.callback(click(channel, other))
         assert game.current == other

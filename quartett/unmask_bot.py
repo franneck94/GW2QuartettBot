@@ -188,6 +188,22 @@ class TableView(SafeView):
     ) -> None:
         await self._answer(interaction, "❌ No")
 
+    @discord.ui.button(
+        label="Spectate",
+        style=discord.ButtonStyle.secondary,
+        custom_id="unmask:spectate",
+    )
+    async def spectate(
+        self, interaction: discord.Interaction, _: discord.ui.Button[TableView]
+    ) -> None:
+        session = self.games.sessions.get(interaction.channel_id or 0)
+        if session is None:
+            raise RuleError("There is no game in this channel.")
+        if interaction.user.id in session.names:
+            raise RuleError("Players cannot spectate their own game.")
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await show_spectator(interaction, session)
+
     async def _answer(
         self, interaction: discord.Interaction, answer: str
     ) -> None:
@@ -258,6 +274,34 @@ async def show_board(
             picture_file(backs, "backs.jpg"),
         ],
         view=BoardView(games, session, player),
+    )
+
+
+async def show_spectator(
+    interaction: discord.Interaction, session: Session
+) -> None:
+    """Both boards and secret cards, only for those who do not play."""
+    game = session.game
+    embeds, files = [], []
+    for i, player in enumerate(game.players):
+        secret = discord.utils.escape_markdown(label(game.secrets[player]))
+        text = f"Secret card: **{secret}**"
+        embed = discord.Embed(description=text, color=COLOR)
+        card = await asyncio.to_thread(pictures.draw_card, game.secrets[player])
+        embed.set_thumbnail(url=f"attachment://card{i}.jpg")
+        files.append(picture_file(card, f"card{i}.jpg"))
+        if player != SOLO:  # the bot has no board
+            board = await asyncio.to_thread(
+                pictures.draw_board,
+                game.cards,
+                frozenset(game.ruled_out[player]),
+            )
+            embed.set_image(url=f"attachment://board{i}.jpg")
+            files.append(picture_file(board, f"board{i}.jpg"))
+        embed.title = session.names[player]
+        embeds.append(embed)
+    await interaction.edit_original_response(
+        embeds=embeds, attachments=files
     )
 
 
