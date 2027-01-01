@@ -39,6 +39,8 @@ TRAITS = (
     "Speed rank",
     "Support rank",
     "Teamplay rank",
+    "wing with most logs",
+    "wing with least logs",
 )
 
 
@@ -337,7 +339,8 @@ class BoardView(SafeView):
             self.remove_item(self.ask_card)
             self.remove_item(self.guess)
             return
-        if game.is_solo:  # typed questions have nobody to answer them
+        # typed questions have nobody to answer them alone
+        if game.is_solo or player in game.asked:
             self.remove_item(self.ask)
 
         self.guess_select: discord.ui.Select[BoardView] = discord.ui.Select(
@@ -360,7 +363,9 @@ class BoardView(SafeView):
         self.values: dict[str, list[str]] = {}  # what can be asked, by trait
         open_cards = [c for c in game.cards if c not in ruled_out]
         for trait in TRAITS:
-            found = {c.trait(trait) for c in open_cards} - {""}
+            found = {
+                v for c in open_cards for v in c.trait(trait).split(", ") if v
+            }
             if found:
                 self.values[trait] = sorted(found, key=_rank_order)
         self.trait_select: discord.ui.Select[BoardView] = discord.ui.Select(

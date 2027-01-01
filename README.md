@@ -47,8 +47,8 @@ A second game with the same cards, for two players. Each gets a secret card out 
 | `/unmask stop` | Ends the game, for the two players or somebody who can manage messages |
 
 - **My board** shows your cards and your secret card, only you can see them. Rule out cards there at any time.
-- On your turn, ask a yes or no question, for example about the profession or a rank on the card. The other player answers with **Yes** or **No**, then it's their turn.
-- **Ask about the card** asks for its boss, class, spec, overall rank or one of the category ranks, like Damage. All but the boss need the `cards.json` of the export. The bot answers it right away and turns down all cards that it excludes.
+- On your turn, and only once per game, ask your own yes or no question, for example about the profession or a rank on the card. The other player answers with **Yes** or **No**, then it's their turn.
+- **Ask about the card** asks for its boss, class, spec, overall rank, one of the category ranks, like Damage, or the wing with the most or least logs. All but the boss need the `cards.json` of the export. The bot answers it right away and turns down all cards that it excludes.
 - Instead of asking, you can guess. A right guess wins, a wrong one ends your turn.
 - Alone, the bot has the secret card. Use **Ask about the card** and **Guess**, with as few tries as you can.
 - Spectators see the board in the first message, and how many cards each player has left after every turn. With **Spectate**, they see both secret cards and boards as they are at that moment. The two players cannot use it.

@@ -50,6 +50,10 @@ class Card:
         """Empty if it is unknown."""
         return self.boss if name == "boss" else dict(self.traits).get(name, "")
 
+    def has(self, name: str, value: str) -> bool:
+        """A trait can have several values, like two wings with a tie."""
+        return value in self.trait(name).split(", ")
+
     def score(self, stat: str) -> int | None:
         """Higher is better, None if it is unknown."""
         value = self.trait(stat)
@@ -92,11 +96,20 @@ def _load_traits(folder: Path) -> dict[str, tuple[tuple[str, str], ...]]:
                 for category, rank in entry.get("category_ranks", {}).items():
                     traits[f"{category} rank"] = rank
                 kills = 0
+                wings: dict[str, int] = {}
                 for group in entry.get("groups", ()):
                     number = int(group["kills"].replace(",", ""))
                     traits[f"{group['name']} kills"] = str(number)
                     kills += number
+                    if re.fullmatch(r"W\d+", group["name"]):
+                        wings[group["name"]] = number
                 traits["kills"] = str(kills) if kills else None
+                if any(wings.values()):
+                    for which, best in (("most", max), ("least", min)):
+                        target = best(wings.values())
+                        traits[f"wing with {which} logs"] = ", ".join(
+                            w for w, n in wings.items() if n == target
+                        )
                 found[name] = tuple((k, v) for k, v in traits.items() if v)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue

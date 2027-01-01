@@ -34,6 +34,7 @@ class Unmask:
         self.ruled_out: dict[int, set[Card]] = {p: set() for p in players}
         self.current = rng.choice(players)
         self.question: str | None = None  # the one that waits for its answer
+        self.asked: set[int] = set()  # a typed question is allowed once
         self.winner: int | None = None
         self.is_solo = SOLO in players
         self.tries = 0  # questions to the cards and guesses
@@ -48,14 +49,17 @@ class Unmask:
 
     def ask(self, player: int, question: str) -> None:
         self._check_turn(player)
+        if player in self.asked:
+            raise RuleError("You can ask your own question only once.")
+        self.asked.add(player)
         self.question = question
 
     def ask_trait(self, player: int, trait: str, value: str) -> bool:
         """Answered by the cards: turns down the wrong ones, ends the turn."""
         self._check_turn(player)
-        is_yes = self.secrets[self.opponent(player)].trait(trait) == value
+        is_yes = self.secrets[self.opponent(player)].has(trait, value)
         self.ruled_out[player].update(
-            c for c in self.cards if (c.trait(trait) == value) != is_yes
+            c for c in self.cards if c.has(trait, value) != is_yes
         )
         self._end_try(player)
         return is_yes

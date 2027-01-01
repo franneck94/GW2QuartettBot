@@ -142,6 +142,11 @@ def test_traits_from_json(tmp_path):
         name = f"01{letter} Name.1234_Cairn.png"
         (deck / name).touch()
         entry = {"file": f"Top/{name}", "spec": "Druid", "rank": ""}
+        groups = [
+            {"name": f"W{n}", "kills": kills}
+            for n, kills in enumerate(["1,200", "5", "5"], 1)
+        ]
+        entry["groups"] = groups
         entries.append({**entry, "category_ranks": {"Damage": "SS"}})
     (tmp_path / "cards.json").write_text(json.dumps({"cards": entries}))
     card = load_deck(deck).quartets[1][0]
@@ -149,6 +154,10 @@ def test_traits_from_json(tmp_path):
     assert card.trait("class") == "Ranger"
     assert card.trait("Damage rank") == "SS"
     assert card.trait("overall rank") == ""
+    assert card.has("wing with most logs", "W1")
+    assert card.has("wing with least logs", "W2")
+    assert card.has("wing with least logs", "W3")
+    assert not card.has("wing with least logs", "W1")
 
 
 def test_play_alone(cards_path):
@@ -182,3 +191,15 @@ def test_play_alone(cards_path):
         assert not bot.unmask.sessions
 
     asyncio.run(run())
+
+
+def test_own_question_only_once():
+    card = Card(1, "A", "Name.1234", Path("1A.png"))
+    game = Unmask((1, 2), [card])
+    game.current = 1
+    game.ask(1, "First?")
+    game.answer(2)
+    game.ask(2, "Mine?")
+    game.answer(1)
+    with pytest.raises(RuleError, match="only once"):
+        game.ask(1, "Second?")
