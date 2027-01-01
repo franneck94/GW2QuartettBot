@@ -79,7 +79,21 @@ For two players. Both see 12 cards and take turns to draft 5 each, in the order 
 - After the draft, the ranks of each team are added up per category (Damage, Mechanics, Speed, Support, Teamplay). The higher sum wins the category, and most categories win the duel.
 - A card without a rank in a category adds nothing there.
 
-Both games need the `cards.json` of the export.
+## Supertrumpf
+
+Top Trumps for 2 to 8 players. The cards are dealt into stacks. On your turn, look at your top card and choose a value. The best value takes the top cards of everybody and chooses next.
+
+| Command | |
+|---|---|
+| `/supertrumpf start` | Opens a lobby. You can choose the number of cards (8 to 100, 32 if left empty). |
+| `/supertrumpf table` | Shows the game again at the bottom of the channel |
+| `/supertrumpf stop` | Ends the game, for the players or somebody who can manage messages |
+
+- Values are the ranks, the place, the total kills and the kills per wing. The lower place is better.
+- If the best value is there twice, the cards stay in the middle for the winner of the next round.
+- The game ends when one player is left with cards, or after 40 rounds. Then the most cards win.
+
+Higher or Lower, Draft Duel and Supertrumpf need the `cards.json` of the export.
 
 ## Development
 

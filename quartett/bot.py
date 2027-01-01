@@ -29,6 +29,10 @@ from quartett.game import RuleError
 from quartett.higher_bot import HigherCommands
 from quartett.higher_bot import HigherGames
 from quartett.higher_bot import HigherView
+from quartett.supertrumpf_bot import CardView as SupertrumpfCardView
+from quartett.supertrumpf_bot import LobbyView as SupertrumpfLobbyView
+from quartett.supertrumpf_bot import SupertrumpfCommands
+from quartett.supertrumpf_bot import SupertrumpfGames
 from quartett.ui import COLOR
 from quartett.ui import PERMISSIONS
 from quartett.ui import SafeView
@@ -55,7 +59,9 @@ GAMES = (
     "somebody.\n\n"
     "**Higher or Lower** `/higher start`\nGuess the next card, alone or as a "
     "group.\n\n"
-    "**Draft Duel** `/draft start`\nDraft five cards and duel, 2 players."
+    "**Draft Duel** `/draft start`\nDraft five cards and duel, 2 players.\n\n"
+    "**Supertrumpf** `/supertrumpf start`\nThe best value takes the cards, "
+    "2 to 8 players."
 )
 
 
@@ -434,6 +440,8 @@ class QuartettBot(discord.Client):
         self.tree.add_command(HigherCommands(self.higher))
         self.draft = DraftGames(cards_path)
         self.tree.add_command(DraftCommands(self.draft))
+        self.supertrumpf = SupertrumpfGames(cards_path)
+        self.tree.add_command(SupertrumpfCommands(self.supertrumpf))
         self.tree.add_command(games_command)
         self.tree.error(report_error)
 
@@ -443,6 +451,8 @@ class QuartettBot(discord.Client):
         self.add_view(UnmaskTableView(self.unmask))
         self.add_view(HigherView(self.higher))
         self.add_view(DraftView(self.draft))
+        self.add_view(SupertrumpfLobbyView(self.supertrumpf))
+        self.add_view(SupertrumpfCardView(self.supertrumpf))
         await self.tree.sync()
 
     async def on_ready(self) -> None:

@@ -53,8 +53,10 @@ class Card:
     def score(self, stat: str) -> int | None:
         """Higher is better, None if it is unknown."""
         value = self.trait(stat)
-        if stat == "kills":
+        if stat.endswith("kills"):
             return int(value) if value else None
+        if stat == "place":  # the first place is the best
+            return -int(value) if value else None
         return RANKS.index(value) if value in RANKS else None
 
     @property
@@ -85,13 +87,15 @@ def _load_traits(folder: Path) -> dict[str, tuple[tuple[str, str], ...]]:
                     "class": CLASS_OF.get(entry.get("spec")),
                     "spec": entry.get("spec"),
                     "overall rank": entry.get("rank"),
+                    "place": str(entry.get("place") or ""),
                 }
                 for category, rank in entry.get("category_ranks", {}).items():
                     traits[f"{category} rank"] = rank
-                kills = sum(
-                    int(group["kills"].replace(",", ""))
-                    for group in entry.get("groups", ())
-                )
+                kills = 0
+                for group in entry.get("groups", ()):
+                    number = int(group["kills"].replace(",", ""))
+                    traits[f"{group['name']} kills"] = str(number)
+                    kills += number
                 traits["kills"] = str(kills) if kills else None
                 found[name] = tuple((k, v) for k, v in traits.items() if v)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
