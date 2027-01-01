@@ -63,6 +63,9 @@ class Session:
     message_id: int | None = None  # the one with the buttons
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     is_closed: bool = False
+    # their views are updated after every turn
+    boards: dict[int, discord.Interaction] = field(default_factory=dict)
+    spectators: dict[int, discord.Interaction] = field(default_factory=dict)
 
     def name(self, player: int) -> str:
         return f"**{discord.utils.escape_markdown(self.names[player])}**"
@@ -138,6 +141,19 @@ class UnmaskGames:
         await self.remove_buttons(session)
         if game.winner is None:
             session.message_id = message.id
+        await self.update_views(session)
+
+    async def update_views(self, session: Session) -> None:
+        for player, interaction in list(session.boards.items()):
+            try:
+                await show_board(self, interaction, session)
+            except discord.HTTPException:  # Discord allows it for 15 minutes
+                session.boards.pop(player, None)
+        for user_id, interaction in list(session.spectators.items()):
+            try:
+                await show_spectator(interaction, session)
+            except discord.HTTPException:  # Discord allows it for 15 minutes
+                session.spectators.pop(user_id, None)
 
     async def remove_buttons(self, session: Session) -> None:
         if session.message_id is None:
@@ -205,6 +221,7 @@ class TableView(SafeView):
             raise RuleError("Players cannot spectate their own game.")
         await interaction.response.defer(ephemeral=True, thinking=True)
         await show_spectator(interaction, session)
+        session.spectators[interaction.user.id] = interaction
 
     async def _answer(
         self, interaction: discord.Interaction, answer: str
@@ -227,6 +244,7 @@ async def show_board(
 ) -> None:
     """Replaces the answer to a deferred interaction with the board."""
     player, game = interaction.user.id, session.game
+    session.boards[player] = interaction
     if session.is_closed:
         await interaction.edit_original_response(
             content="This game is over.", embed=None, attachments=[], view=None

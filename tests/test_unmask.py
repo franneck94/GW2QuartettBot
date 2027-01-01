@@ -82,6 +82,12 @@ def test_views(cards_path):
         game.ask(player, "Guardian?")
         await TableView(bot.unmask).yes.callback(click(channel, other))
         assert game.current == other
+        assert spectator.edit_original_response.await_count == 2
+
+        mine = click(channel, other)
+        await show_board(bot.unmask, mine, session)
+        await bot.unmask.update_views(session)
+        assert mine.edit_original_response.await_count == 2
 
         view = BoardView(bot.unmask, session, other)
         assert view.guess_select not in view.children
