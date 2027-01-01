@@ -18,11 +18,17 @@ from quartett import pictures
 from quartett.deck import Card
 from quartett.deck import Deck
 from quartett.deck import find_decks
+from quartett.draft_bot import DraftCommands
+from quartett.draft_bot import DraftGames
+from quartett.draft_bot import DraftView
 from quartett.game import MAX_PLAYERS
 from quartett.game import Completed
 from quartett.game import Game
 from quartett.game import Move
 from quartett.game import RuleError
+from quartett.higher_bot import HigherCommands
+from quartett.higher_bot import HigherGames
+from quartett.higher_bot import HigherView
 from quartett.ui import COLOR
 from quartett.ui import PERMISSIONS
 from quartett.ui import SafeView
@@ -43,6 +49,14 @@ MAX_QUARTETS = 25  # also the most options that a list in Discord can have
 DEFAULT_QUARTETS = 10
 MAX_CHOICE_LENGTH = 100
 HAND_TIMEOUT = 3600.0
+GAMES = (
+    "**Quartett** `/quartett start`\nCollect quartets, 2 to 8 players.\n\n"
+    "**Unmask** `/unmask start`\nFind the secret card, alone or against "
+    "somebody.\n\n"
+    "**Higher or Lower** `/higher start`\nGuess the next card, alone or as a "
+    "group.\n\n"
+    "**Draft Duel** `/draft start`\nDraft five cards and duel, 2 players."
+)
 
 
 @dataclass
@@ -416,12 +430,19 @@ class QuartettBot(discord.Client):
         self.tree.add_command(QuartettCommands(self))
         self.unmask = UnmaskGames(cards_path)
         self.tree.add_command(UnmaskCommands(self.unmask))
+        self.higher = HigherGames(cards_path)
+        self.tree.add_command(HigherCommands(self.higher))
+        self.draft = DraftGames(cards_path)
+        self.tree.add_command(DraftCommands(self.draft))
+        self.tree.add_command(games_command)
         self.tree.error(report_error)
 
     async def setup_hook(self) -> None:
         self.add_view(LobbyView(self))
         self.add_view(TableView(self))
         self.add_view(UnmaskTableView(self.unmask))
+        self.add_view(HigherView(self.higher))
+        self.add_view(DraftView(self.draft))
         await self.tree.sync()
 
     async def on_ready(self) -> None:
@@ -567,6 +588,12 @@ class QuartettBot(discord.Client):
             title="Quartett", description="Everybody left.", color=COLOR
         )
         await message.edit(embed=embed, view=None)
+
+
+@app_commands.command(name="games", description="Shows all games")
+async def games_command(interaction: discord.Interaction) -> None:
+    embed = discord.Embed(title="Games", description=GAMES, color=COLOR)
+    await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
 @app_commands.guild_only()

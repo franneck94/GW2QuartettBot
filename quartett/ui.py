@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from io import BytesIO
 import logging
 from typing import Any
@@ -93,3 +94,22 @@ class SafeView(discord.ui.View):
     ) -> None:
         del item
         await report_error(interaction, error)
+
+
+class ChannelSession:
+    def __init__(self, channel: Any) -> None:
+        self.channel = channel
+        self.message_id: int | None = None  # the one with the buttons
+        self.lock = asyncio.Lock()
+        self.is_closed = False
+
+
+async def remove_buttons(session: ChannelSession) -> None:
+    if session.message_id is None:
+        return
+    message = session.channel.get_partial_message(session.message_id)
+    session.message_id = None
+    try:
+        await message.edit(view=None)
+    except discord.HTTPException:
+        log.info("The buttons of an old message could not be removed")

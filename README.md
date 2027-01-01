@@ -12,6 +12,8 @@ A Discord bot to play Quartett with the player cards from GW2 HelperBox. Only th
 
 The bot runs as long as the window is open. A running game is lost when you close it.
 
+`/games` shows all games and how to start them.
+
 ## Commands
 
 | Command | |
@@ -51,6 +53,33 @@ A second game with the same cards, for two players. Each gets a secret card out 
 - Alone, the bot has the secret card. Use **Ask about the card** and **Guess**, with as few tries as you can.
 - Spectators see the board in the first message, and how many cards each player has left after every turn. With **Spectate**, they see both secret cards and boards as they are at that moment. The two players cannot use it.
 - Each channel or thread can have one game of Unmask.
+
+## Higher or Lower
+
+One card is shown. Guess whether the next one has a higher or a lower value, and build a streak. Play alone, or everybody in the channel shares one streak.
+
+| Command | |
+|---|---|
+| `/higher start` | Starts a game. The value is the total kills, the overall rank, or a category rank. |
+| `/higher table` | Shows the game again at the bottom of the channel |
+| `/higher stop` | Ends the game, for whoever started it or somebody who can manage messages |
+
+- The same value counts as right. The first wrong guess ends the game.
+
+## Draft Duel
+
+For two players. Both see 12 cards and take turns to draft 5 each, in the order 1, 2, 2, 1, 1, 2, and so on.
+
+| Command | |
+|---|---|
+| `/draft start` | Starts a duel against somebody |
+| `/draft table` | Shows the duel again at the bottom of the channel |
+| `/draft stop` | Ends the duel, for the two players or somebody who can manage messages |
+
+- After the draft, the ranks of each team are added up per category (Damage, Mechanics, Speed, Support, Teamplay). The higher sum wins the category, and most categories win the duel.
+- A card without a rank in a category adds nothing there.
+
+Both games need the `cards.json` of the export.
 
 ## Development
 

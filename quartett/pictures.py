@@ -112,20 +112,24 @@ def draw_quartets(
     return _to_jpeg(sheet)
 
 
-def draw_board(cards: Sequence[Card], ruled_out: Collection[Card]) -> bytes:
-    """A JPEG with six cards per row, ruled out ones show only their name."""
+def draw_board(
+    cards: Sequence[Card],
+    ruled_out: Collection[Card],
+    columns: int = BOARD_COLUMNS,
+) -> bytes:
+    """A JPEG with rows of cards, ruled out ones show only their name."""
     width, height = CARD_SIZE
-    rows = -(-len(cards) // BOARD_COLUMNS)
+    rows = -(-len(cards) // columns)
     sheet = Image.new(
         "RGB",
         (
-            BOARD_COLUMNS * (width + GAP) + GAP,
+            columns * (width + GAP) + GAP,
             rows * (height + GAP) + GAP,
         ),
         BACKGROUND,
     )
     for index, card in enumerate(cards):
-        row, column = divmod(index, BOARD_COLUMNS)
+        row, column = divmod(index, columns)
         x = GAP + column * (width + GAP)
         y = GAP + row * (height + GAP)
         is_open = card not in ruled_out

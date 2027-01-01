@@ -11,6 +11,8 @@ import re
 
 LETTERS = "ABCD"
 QUARTET_SIZE = len(LETTERS)
+CATEGORIES = ("Damage", "Mechanics", "Speed", "Support", "Teamplay")
+RANKS = ("D", "C", "C+", "B", "B+", "A", "A+", "S", "SS", "SSS")  # worst first
 # like "07B Name.1234_Cairn.png", older exports have no boss
 FILE_PATTERN = re.compile(
     r"(\d{2})([A-D]) (.+?)(?:(?<=\.\d{4})_([^_]+))?\.png", re.IGNORECASE
@@ -48,6 +50,13 @@ class Card:
         """Empty if it is unknown."""
         return self.boss if name == "boss" else dict(self.traits).get(name, "")
 
+    def score(self, stat: str) -> int | None:
+        """Higher is better, None if it is unknown."""
+        value = self.trait(stat)
+        if stat == "kills":
+            return int(value) if value else None
+        return RANKS.index(value) if value in RANKS else None
+
     @property
     def code(self) -> str:
         return f"{self.quartet}{self.letter}"
@@ -64,7 +73,9 @@ def _load_traits(folder: Path) -> dict[str, tuple[tuple[str, str], ...]]:
     """By file name. The cards.json is in the deck folder or next to it."""
     for path in (folder / "cards.json", folder.parent / "cards.json"):
         try:
-            entries = json.loads(path.read_text("utf-8"))["cards"]
+            data = json.loads(path.read_text("utf-8"))
+            # newer exports have one list per role instead of "cards"
+            entries = data.get("cards") or data["dps"] + data["boon_dps"]
             found = {}
             for entry in entries:
                 parent, _, name = entry["file"].rpartition("/")
@@ -77,6 +88,11 @@ def _load_traits(folder: Path) -> dict[str, tuple[tuple[str, str], ...]]:
                 }
                 for category, rank in entry.get("category_ranks", {}).items():
                     traits[f"{category} rank"] = rank
+                kills = sum(
+                    int(group["kills"].replace(",", ""))
+                    for group in entry.get("groups", ())
+                )
+                traits["kills"] = str(kills) if kills else None
                 found[name] = tuple((k, v) for k, v in traits.items() if v)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
